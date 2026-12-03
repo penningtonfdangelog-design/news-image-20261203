@@ -51,10 +51,24 @@ if (width === 0 || height === 0) {
 if (width > 1024 || height > 1024) {
   throw new Error(`news.jpg is ${width}x${height}, over the 1024x1024 cap`);
 }
+// A whole JPEG runs through to its end marker (EOI, FF D9): a file cut
+// short before it is not a complete image, however valid its header is.
+if (
+  picture[picture.length - 2] !== 0xff ||
+  picture[picture.length - 1] !== 0xd9
+) {
+  throw new Error("news.jpg is truncated: no JPEG end marker (FF D9)");
+}
 
 mkdirSync(OUT_DIR, { recursive: true });
 copyFileSync(SOURCE, TARGET);
 const copied = statSync(TARGET).size;
+// Self-check: read the copy back and confirm it is byte for byte the
+// picture we meant to ship, so a failed or partial write cannot pass.
+const written = readFileSync(TARGET);
+if (!written.equals(picture)) {
+  throw new Error(`${TARGET} does not match news.jpg after copying`);
+}
 console.log(
   `copied news.jpg (${picture.length} bytes, ${width}x${height}) to ${TARGET} (${copied} bytes)`,
 );
